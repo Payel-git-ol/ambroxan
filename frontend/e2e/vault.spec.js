@@ -20,6 +20,9 @@ test('local signup, encrypted traffic, masked copy, edit and reauthentication', 
   };
 
   await page.goto(origin);
+  const header = page.locator('header');
+  await expect(header.locator('img')).toHaveAttribute('src', '/ambroxan.png');
+  await expect(header.locator('.brand svg, .brand img')).toHaveCount(0);
   await button('Зарегистрироваться').click();
   await credentials();
   await button('Создать профиль').click();

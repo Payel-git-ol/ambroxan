@@ -1,5 +1,4 @@
 <script>
-  import Layers from '@lucide/svelte/icons/layers';
   import Lock from '@lucide/svelte/icons/lock-keyhole';
   import Menu from '@lucide/svelte/icons/panel-left';
   import Auth from './Auth.svelte';
@@ -19,7 +18,7 @@
   {#if account}
     <button class="icon mobile" aria-label="Папки" onclick={() => menu = !menu}><Menu /></button>
   {/if}
-  <div class="brand"><span><Layers size={21} /></span> Ambroxan</div>
+  <div class="brand">Ambroxan</div>
   {#if account}
     <button class="lock" onclick={lock} aria-label="Заблокировать"><Lock /><span>Заблокировать</span></button>
   {/if}
