@@ -1,20 +1,18 @@
 import { get, update } from 'idb-keyval';
 import { digest, profileKeys, seal, token, unseal } from './crypto.js';
 
-export async function login(input, password, register) {
+export async function login(input, password) {
   const email = input.trim().toLowerCase();
   const id = await digest('ambroxan-v1/' + email);
   const saved = await get(id);
-  if (register && saved) throw new Error('Профиль уже существует. Войдите в него.');
-  if (!register && !saved) throw new Error('Профиль не найден в этом браузере.');
   const salt = saved?.salt ?? token();
   const keys = await profileKeys(email, password, salt);
   let catalog;
-  if (register) {
+  if (!saved) {
     catalog = { device: token(), folders: [] };
     const encrypted = await seal(keys.catalog, id, catalog);
     await update(id, previous => {
-      if (previous) throw new Error('Профиль уже существует.');
+      if (previous) throw new Error('Профиль создан в другой вкладке. Войдите ещё раз.');
       return { salt, encrypted };
     });
   } else {

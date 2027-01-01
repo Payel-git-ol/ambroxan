@@ -79,8 +79,6 @@ header img { height: 70px; width: 70px; object-fit: contain; }
 }
 .eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
 .auth .primary { margin-top: 24px; width: 100%; min-height: 44px; }
-.switch { text-align: center; font-size: 13px; margin-top: 24px; color: var(--muted); }
-.switch button { color: var(--ink); margin-left: 3px; }
 label { display: block; font-weight: 550; font-size: 13px; }
 label + label { margin-top: 18px; }
 input, textarea {

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test.use({ launchOptions: { executablePath: process.env.CHROMIUM_PATH } });
 
-test('local signup, encrypted traffic, masked copy, edit and reauthentication', async ({ page, context }) => {
+test('local sign-in, encrypted traffic, masked copy, edit and reauthentication', async ({ page, context }) => {
   const origin = 'http://127.0.0.1:8080';
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   const requests = [];
@@ -23,9 +23,9 @@ test('local signup, encrypted traffic, masked copy, edit and reauthentication', 
   const header = page.locator('header');
   await expect(header.locator('img')).toHaveAttribute('src', '/ambroxan.png');
   await expect(header.locator('.brand svg, .brand img')).toHaveCount(0);
-  await button('Зарегистрироваться').click();
+  await expect(button('Зарегистрироваться')).toHaveCount(0);
   await credentials();
-  await button('Создать профиль').click();
+  await button('Войти').click();
   await button('Новая папка').click();
   await label('Название').fill('Private folder');
   await button('Создать').click();
@@ -66,6 +66,10 @@ test('local signup, encrypted traffic, masked copy, edit and reauthentication', 
   await expect(label('Пароль записи')).toHaveValue('');
 
   await page.reload();
+  await credentials();
+  await label('Пароль профиля').fill('wrong-login');
+  await button('Войти').click();
+  await expect(page.getByRole('alert')).toContainText('Проверьте пароль');
   await credentials();
   await button('Войти').click();
   await expect(row.locator('code')).toHaveText(id);

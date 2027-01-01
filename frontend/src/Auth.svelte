@@ -6,7 +6,6 @@
   import { login } from './profile.js';
 
   let { enter } = $props();
-  let register = $state(false);
   let email = $state('');
   let password = $state('');
   let error = $state('');
@@ -20,7 +19,7 @@
     busy = true;
     error = '';
     try {
-      const profile = await login(email, password, register);
+      const profile = await login(email, password);
       if (active) enter(profile);
     } catch (e) {
       error = e.message;
@@ -35,13 +34,13 @@
 <main class="welcome">
   <form class="auth" onsubmit={submit}>
     <div class="eyebrow"><ShieldCheck /> Личное хранилище</div>
-    <h1>{register ? 'Создать профиль' : 'Вход в Ambroxan'}</h1>
-    <p>{register ? 'Профиль останется в этом браузере. Восстановить пароль или данные после очистки браузера нельзя.' : 'Введите почту и пароль локального профиля.'}</p>
+    <h1>Вход в Ambroxan</h1>
+    <p>При первом входе хранилище появится в этом браузере. Запомните пароль, восстановить его нельзя.</p>
     <label>Электронная почта
       <span class="input"><AtSign /><input type="email" required autocomplete="username" placeholder="name@example.com" bind:value={email} /></span>
     </label>
     <label>Пароль профиля
-      <span class="input"><Lock /><input type="password" required minlength="8" autocomplete={register ? 'new-password' : 'current-password'} placeholder={register ? 'Не менее 8 символов' : 'Введите пароль'} bind:value={password} /></span>
+      <span class="input"><Lock /><input type="password" required minlength="8" autocomplete="current-password" placeholder="Не менее 8 символов" bind:value={password} /></span>
     </label>
     {#if !supported}
       <p role="alert">Откройте сервис в современном браузере через HTTPS или localhost.</p>
@@ -49,14 +48,7 @@
       <p role="alert">{error}</p>
     {/if}
     <button class="primary" disabled={busy || !supported}>
-      {busy ? 'Подождите…' : register ? 'Создать профиль' : 'Войти'} <ArrowRight />
+      {busy ? 'Подождите…' : 'Войти'} <ArrowRight />
     </button>
-    <div class="switch">
-      {register ? 'Уже есть профиль?' : 'Впервые здесь?'}
-      <button class="link" type="button" disabled={busy} onclick={() => {
-        register = !register;
-        password = error = '';
-      }}>{register ? 'Войти' : 'Зарегистрироваться'}</button>
-    </div>
   </form>
 </main>
