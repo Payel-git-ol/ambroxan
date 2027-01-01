@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { mockPublicIp } from './network.js';
 
 test.use({ launchOptions: { executablePath: process.env.CHROMIUM_PATH } });
 
 test('local sign-in, encrypted traffic, masked copy, edit and reauthentication', async ({ page, context }) => {
   const origin = 'http://127.0.0.1:8080';
+  const network = await mockPublicIp(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   const requests = [];
   const errors = [];
@@ -46,7 +48,13 @@ test('local sign-in, encrypted traffic, masked copy, edit and reauthentication',
   await expect(row).not.toContainText(/API_KEY|demo-value|TOKEN|demo-token/);
   const id = await row.locator('code').innerText();
 
+  network.ip = '198.51.100.42';
   await button('Скопировать').click();
+  await label('Пароль записи').fill('record-pass');
+  await button('Открыть').click();
+  await expect(page.getByRole('alert')).toContainText('Не удалось расшифровать');
+  await expect(page.getByRole('dialog')).not.toContainText(/API_KEY|demo-value/);
+  network.ip = '192.0.2.21';
   await label('Пароль записи').fill('wrong-password');
   await button('Открыть').click();
   await expect(page.getByRole('alert')).toContainText('Не удалось расшифровать');
@@ -84,10 +92,11 @@ test('local sign-in, encrypted traffic, masked copy, edit and reauthentication',
   await button('Заблокировать').click();
   await expect(button('Войти')).toBeVisible();
 
-  expect(requests).toHaveLength(8);
+  expect(requests).toHaveLength(9);
   const traffic = JSON.stringify(requests);
   for (const text of [email, 'synthetic-login', 'record-pass', 'wrong-password', 'Private folder',
-    'Demo table', 'API_KEY', 'demo-value', 'TOKEN', 'demo-token', 'edited-token', 'Основное']) {
+    'Demo table', 'API_KEY', 'demo-value', 'TOKEN', 'demo-token', 'edited-token', 'Основное',
+    '192.0.2.21', '198.51.100.42']) {
     expect(traffic).not.toContain(text);
   }
   expect(errors).toEqual([]);
