@@ -22,7 +22,7 @@ async function create() {
   const receipt = token();
   const id = await digest(receipt);
   const network = await post('context', { id });
-  const factors = { network, system: ['test'], place: 'demo', password: token() };
+  const factors = { network, publicIp: '192.0.2.21', system: ['test'], place: 'demo', password: token() };
   const profile = { ...await profileKeys('example@example.test', token(), token()), device: token() };
   const fields = [{ name: 'USER', value: 'demo' }, { name: 'PASSWORD', value: 'secret' }];
   const cell = await createCell(profile, receipt, factors, fields);
@@ -36,16 +36,20 @@ test('only ciphertext is accepted, success resets attempts and edits preserve th
   await post('cells', cell, 409);
   await post('cells', { ...cell, password: 'never accepted' }, 422);
   await post('cells', { ...cell, kem: 'invalid' }, 400);
+  await post('cells', { ...cell, ip_bound: false }, 400);
   await post('open', { ...request, id: token() }, 404);
 
   for (let i = 0; i < 9; i++) await post('open', request);
   const envelope = await post('open', request);
   assert.equal(envelope.network, factors.network);
-  assert.deepEqual(Object.keys(envelope).sort(), ['kem', 'network', 'payload', 'revision', 'sequence']);
+  assert.equal(envelope.ip_bound, true);
+  assert.deepEqual(Object.keys(envelope).sort(), ['ip_bound', 'kem', 'network', 'payload', 'revision', 'sequence']);
   const unlocked = await unlockCell(profile, id, factors, envelope);
   assert.deepEqual(unlocked.fields, fields);
   await post('confirm', { receipt: unlocked.receipt, sequence: envelope.sequence }, 204);
   const edit = await editCell(unlocked, ['new', 'another secret']);
+  await post('update', { ...edit, kem: 'invalid' }, 400);
+  await post('update', { ...edit, kem: cell.kem }, 409);
   await post('update', { ...edit, receipt: token() }, 409);
   await post('update', edit, 204);
   await post('update', edit, 409);

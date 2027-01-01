@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { mockPublicIp } from './network.js';
 
 test.use({ launchOptions: { executablePath: process.env.CHROMIUM_PATH } });
 
@@ -17,6 +18,7 @@ async function login(page, url, name) {
 
 test('each guest needs access and separate approval for every copy', async ({ page: owner, browser }) => {
   const guest = await browser.newPage();
+  const network = await mockPublicIp(owner);
   const errors = [];
   const frames = [];
   for (const page of [owner, guest]) {
@@ -96,6 +98,13 @@ test('each guest needs access and separate approval for every copy', async ({ pa
   await click(owner, 'Принять');
   await expect(owner.getByRole('alert')).toContainText('Не удалось расшифровать');
   await expect(guest.getByRole('dialog')).toHaveCount(0);
+  network.ip = '198.51.100.42';
+  await label(owner, 'Пароль записи').fill('owner-record');
+  await click(owner, 'Принять');
+  await expect(label(owner, 'Пароль записи')).toHaveValue('');
+  await expect(owner.getByRole('alert')).toContainText('Не удалось расшифровать');
+  await expect(guest.getByRole('dialog')).toHaveCount(0);
+  network.ip = '192.0.2.21';
   await label(owner, 'Пароль записи').fill('owner-record');
   await click(owner, 'Принять');
   await expect(guest.locator('dialog code')).toHaveText('********');

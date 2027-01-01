@@ -68,10 +68,12 @@ export async function attempt(profile, id, system) {
 
 // Regenerate the ML-KEM keypair for this one operation. Only the encapsulated
 // ciphertext is persisted. The profile key also binds the email and login password.
-async function cellKey(profile, id, factors, kem) {
-  const { network, system, place, password } = factors;
+async function cellKey(profile, id, factors, kem, legacy = false) {
+  const { network, publicIp, system, place, password } = factors;
+  if (!network || !publicIp) throw new Error('Missing network factor');
+  const inputs = [id, profile.device, network, system, place, password];
   const material = await sign(profile.binding,
-    ['cell-v1', id, profile.device, network, system, place, password]);
+    legacy ? ['cell-v1', ...inputs] : ['cell-v2', ...inputs, publicIp]);
   const seed = await derive(material, bytes(['ml-kem-768', id]));
   material.fill(0);
   const pair = ml_kem768.keygen(seed);
@@ -96,15 +98,33 @@ export async function createCell(profile, receipt, factors, fields) {
   const id = await digest(receipt);
   const { key, kem } = await cellKey(profile, id, factors);
   const payload = await seal(key, [id, 1], { receipt, fields });
-  return { id, kem, payload };
+  return { id, kem, payload, ip_bound: true };
 }
 
-export async function unlockCell(profile, id, factors, envelope) {
+async function decryptCell(profile, id, factors, envelope, legacy) {
   const { revision, payload, kem } = envelope;
-  const { key } = await cellKey(profile, id, factors, kem);
+  const { key } = await cellKey(profile, id, factors, kem, legacy);
   const { receipt, fields } = await unseal(key, [id, revision], payload);
   if (await digest(receipt) !== id) throw new Error('Invalid receipt');
   return { key, id, receipt, revision, fields };
+}
+
+export async function unlockCell(profile, id, factors, envelope) {
+  if (envelope.ip_bound !== true) throw new Error('Expected IP-bound record');
+  return decryptCell(profile, id, factors, envelope, false);
+}
+
+// Only for an explicit, one-time upgrade. Never retry a failed v2 decryption
+// with v1. Keep the ID and receipt so the local catalog remains valid.
+export async function bindLegacyCell(profile, id, factors, envelope) {
+  if (envelope.ip_bound !== false) throw new Error('Expected legacy record');
+  const { receipt, fields, revision } = await decryptCell(profile, id, factors, envelope, true);
+  const { key, kem } = await cellKey(profile, id, factors);
+  const payload = await seal(key, [id, revision + 1], { receipt, fields });
+  return {
+    update: { receipt, revision, payload, kem },
+    cell: { key, id, receipt, revision: revision + 1, fields },
+  };
 }
 
 export async function editCell({ key, id, receipt, revision, fields }, values) {

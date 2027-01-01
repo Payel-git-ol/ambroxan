@@ -53,6 +53,9 @@ impl Payload {
 pub struct Cell {
     #[serde(rename = "_id")]
     id: String,
+    // Documents written before public IP binding have no such field.
+    #[serde(default)]
+    ip_bound: bool,
     kem: String,
     payload: Payload,
     revision: i64,
@@ -63,6 +66,7 @@ pub struct Cell {
 #[serde(deny_unknown_fields)]
 pub struct NewCell {
     id: String,
+    ip_bound: bool,
     kem: String,
     payload: Payload,
 }
@@ -79,17 +83,27 @@ pub(crate) fn check_id(id: &str) -> Result<(), StatusCode> {
     }
 }
 
+fn check_kem(kem: &str) -> Result<(), StatusCode> {
+    if STANDARD.decode(kem).is_ok_and(|v| v.len() == 1088) {
+        Ok(())
+    } else {
+        Err(StatusCode::BAD_REQUEST)
+    }
+}
+
 pub async fn create(
     State(cells): State<Cells>,
     Json(new): Json<NewCell>,
 ) -> Result<StatusCode, StatusCode> {
     check_id(&new.id)?;
     new.payload.validate()?;
-    if !STANDARD.decode(&new.kem).is_ok_and(|v| v.len() == 1088) {
+    check_kem(&new.kem)?;
+    if !new.ip_bound {
         return Err(StatusCode::BAD_REQUEST);
     }
     let cell = Cell {
         id: new.id,
+        ip_bound: true,
         kem: new.kem,
         payload: new.payload,
         revision: 1,
@@ -112,7 +126,7 @@ pub struct Context {
     id: String,
 }
 
-// Scope the network factor to this record. Never trust client forwarding headers.
+// This is the TCP peer (possibly a proxy). The browser also binds its public IP.
 fn network(id: &str, peer: SocketAddr) -> String {
     hex::encode(Sha256::digest(format!(
         "ambroxan/network/{id}/{}",
@@ -139,6 +153,7 @@ pub struct Attempt {
 #[derive(Serialize)]
 pub struct Envelope {
     network: String,
+    ip_bound: bool,
     kem: String,
     payload: Payload,
     revision: i64,
@@ -197,6 +212,7 @@ pub async fn open(
     };
     Ok(Json(Envelope {
         network: network(&cell.id, peer),
+        ip_bound: cell.ip_bound,
         kem: cell.kem,
         payload: cell.payload,
         revision: cell.revision,
@@ -250,6 +266,7 @@ pub struct Edit {
     receipt: String,
     revision: i64,
     payload: Payload,
+    kem: Option<String>,
 }
 
 pub async fn update(
@@ -257,12 +274,20 @@ pub async fn update(
     Json(edit): Json<Edit>,
 ) -> Result<StatusCode, StatusCode> {
     edit.payload.validate()?;
+    let mut filter = doc! {"_id": receipt_id(&edit.receipt)?, "revision": edit.revision};
+    let mut changes = doc! {"payload": {"iv": edit.payload.iv, "data": edit.payload.data}};
+    // Only an unbound record can replace its encapsulation. Commit it together
+    // with the new ciphertext so concurrent readers never see a mixed pair.
+    if let Some(kem) = edit.kem {
+        check_kem(&kem)?;
+        filter.insert("ip_bound", doc! {"$ne": true});
+        changes.insert("kem", kem);
+        changes.insert("ip_bound", true);
+    } else {
+        filter.insert("ip_bound", true);
+    }
     let updated = cells
-        .update_one(
-            doc! {"_id": receipt_id(&edit.receipt)?, "revision": edit.revision},
-            doc! {"$set": {"payload": {"iv": edit.payload.iv, "data": edit.payload.data}},
-            "$inc": {"revision": 1}},
-        )
+        .update_one(filter, doc! {"$set": changes, "$inc": {"revision": 1}})
         .await
         .map_err(database_error)?;
     if updated.matched_count == 0 {

@@ -52,7 +52,10 @@
         await save(unlocked, edited);
         close();
       } else if (recordId) {
-        unlocked = await open(profile, recordId, password, place.trim());
+        unlocked = await open(profile, recordId, password, place.trim(), () => window.confirm(
+          'Старая запись не привязана к внешнему IP-адресу. Убедитесь, что вы в нужной сети. ' +
+          'Перешифровать её для текущего внешнего IP-адреса? Из другой сети открыть её будет нельзя.'
+        ));
         step = 'view';
       } else {
         const row = await create(profile, fields, password, place.trim());
@@ -136,7 +139,7 @@
               placeholder={recordId ? 'Введите пароль записи' : 'Не менее 8 символов'} bind:value={password} />
           </label>
           <label>Место доступа<input required bind:value={place} /></label>
-          <p class="hint">Условное название места, без геолокации. Для открытия нужны те же название, устройство, браузер и IP-адрес.</p>
+          <p class="hint">Место — условное название, без геолокации. Нужны те же место, устройство, ОС, браузер и внешний IP-адрес. Браузер проверяет адрес через ipify. Смена IP при подключении к VPN закроет доступ.</p>
         {:else}
           {#each unlocked.fields as field, i}
             <label>{field.name}<textarea required rows="2" bind:value={edited[i]}></textarea></label>

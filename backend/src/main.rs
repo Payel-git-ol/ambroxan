@@ -51,7 +51,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .layer(headers("cache-control", "no-store"))
         .layer(headers("x-content-type-options", "nosniff"))
         .layer(headers("permissions-policy", "geolocation=()"))
-        .layer(headers("content-security-policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"))
+        .layer(headers("content-security-policy", "default-src 'self'; connect-src 'self' https://api64.ipify.org; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"))
         .with_state(cells)
         .merge(sharing::routes());
 
