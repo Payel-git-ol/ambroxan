@@ -78,7 +78,20 @@ test('each guest needs access and separate approval for every copy', async ({ pa
   await expect(guest.getByRole('status')).toContainText('отклонил копирование');
   await expect(guest.getByRole('dialog')).toHaveCount(0);
 
+  // Two approved guests request the same row. A disconnect while the
+  // owner is typing must also discard the old request's password.
+  const other = await browser.newPage();
+  await login(other, url, 'other-guest');
+  await click(other, 'Отправить запрос');
+  await expect(notice).toContainText('other-guest');
+  await click(owner, 'Принять');
+  await click(other, 'Скопировать');
+  await expect(notice).toContainText('other-guest');
+  await label(owner, 'Пароль записи').fill('discard-this');
   await click(guest, 'Скопировать');
+  await other.close();
+  await expect(notice).toContainText('Demo Guest');
+  await expect(label(owner, 'Пароль записи')).toHaveValue('');
   await label(owner, 'Пароль записи').fill('wrong-pass');
   await click(owner, 'Принять');
   await expect(owner.getByRole('alert')).toContainText('Не удалось расшифровать');

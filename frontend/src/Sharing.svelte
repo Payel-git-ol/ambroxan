@@ -11,6 +11,7 @@
   let queue = $state.raw([]);
   let link = $state('');
   let copied = $state(false);
+  let copyError = $state(false);
   let pane = $state('');
   let invite = $state('');
   let guest = $state.raw(null);
@@ -35,13 +36,14 @@
 
   export async function show() {
     pane = 'link';
-    copied = false;
+    copyError = copied = false;
     if (active) return;
     active = true;
     try {
       const session = await host({
-        ready: url => link = url,
+        ready: url => { if (owner === session) link = url; },
         request: request => {
+          if (owner !== session) return;
           if (pane === 'link') pane = '';
           queue = [...queue, request];
         },
@@ -63,9 +65,10 @@
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(link);
+      copyError = false;
       copied = true;
     } catch {
-      message = 'Выделите ссылку и скопируйте её вручную.';
+      copyError = true;
     }
   }
 
@@ -149,6 +152,7 @@
   <Dialog title="Общий доступ" close={() => pane = ''}>
     <p>Отправьте ссылку гостю и оставьте вкладку открытой. Вы подтверждаете доступ к списку записей и каждое копирование отдельно.</p>
     <label>Ссылка для приглашения<input readonly value={link} placeholder="Подключение…" onclick={event => event.currentTarget.select()} /></label>
+    {#if copyError}<p role="alert">Выделите ссылку и скопируйте её вручную.</p>{/if}
     <p class="hint">Гость увидит имя «{profile.email.split('@')[0]}» и названия всех ваших папок и таблиц.</p>
     <div class="actions">
       <button class="secondary" onclick={stop}>Закрыть доступ</button>

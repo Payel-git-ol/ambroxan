@@ -42,7 +42,7 @@
   function visit(catalog) {
     const refresh = catalog && shared;
     shared = catalog;
-    if (refresh) return;
+    if (refresh || (catalog && dialog)) return;
     if (catalog) {
       expanded = true;
       const first = catalog.folders.find(f => f.tables.length) ?? catalog.folders[0];

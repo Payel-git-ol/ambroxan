@@ -6,6 +6,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
+    time::Duration,
 };
 
 use axum::{
@@ -83,8 +84,17 @@ async fn relay(mut socket: WebSocket, hub: Hub, id: String, guest: Option<u64>) 
         }
     }
 
+    // Keep idle invitations alive through proxies and remove abandoned routes.
+    let mut heartbeat = tokio::time::interval(Duration::from_secs(25));
+    heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    heartbeat.tick().await;
+    let mut awaiting_pong = false;
     loop {
         tokio::select! {
+            _ = heartbeat.tick() => {
+                if awaiting_pong || socket.send(Message::Ping(Default::default())).await.is_err() { break }
+                awaiting_pong = true;
+            }
             message = inbox.recv() => {
                 let Some(text) = message else { break };
                 if socket.send(Message::Text(text.into())).await.is_err() { break }
@@ -92,7 +102,11 @@ async fn relay(mut socket: WebSocket, hub: Hub, id: String, guest: Option<u64>) 
             message = socket.recv() => {
                 let text = match message {
                     Some(Ok(Message::Text(text))) => text,
-                    Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
+                    Some(Ok(Message::Pong(_))) => {
+                        awaiting_pong = false;
+                        continue;
+                    }
+                    Some(Ok(Message::Ping(_))) => continue,
                     _ => break,
                 };
                 let mut rooms = hub.lock().unwrap();
