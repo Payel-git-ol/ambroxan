@@ -3,3 +3,5 @@
 /frontend/dist/
 /.playwright-mcp/
 .env
+/frontend/test-results/
+/frontend/playwright-report/
