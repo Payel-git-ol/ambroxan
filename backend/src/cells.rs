@@ -67,7 +67,7 @@ pub struct NewCell {
     payload: Payload,
 }
 
-fn check_id(id: &str) -> Result<(), StatusCode> {
+pub(crate) fn check_id(id: &str) -> Result<(), StatusCode> {
     if id.len() == 64
         && id
             .bytes()

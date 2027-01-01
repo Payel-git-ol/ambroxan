@@ -5,11 +5,11 @@ edition = "2024"
 publish = false
 
 [dependencies]
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
 hex = "0.4"
 mongodb = { version = "3.11", default-features = false, features = ["compat-3-3-0", "bson-3", "openssl-tls"] }
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
-tokio = { version = "1", features = ["macros", "rt", "net", "time"] }
+tokio = { version = "1", features = ["macros", "rt", "net", "time", "sync"] }
 tower-http = { version = "0.6", features = ["fs", "set-header"] }

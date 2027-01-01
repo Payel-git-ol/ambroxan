@@ -1,4 +1,5 @@
 mod cells;
+mod sharing;
 
 use std::{env, net::SocketAddr, time::Duration};
 
@@ -51,7 +52,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .layer(headers("x-content-type-options", "nosniff"))
         .layer(headers("permissions-policy", "geolocation=()"))
         .layer(headers("content-security-policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"))
-        .with_state(cells);
+        .with_state(cells)
+        .merge(sharing::routes());
 
     let addr = env::var("LISTEN").unwrap_or_else(|_| "127.0.0.1:8080".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
