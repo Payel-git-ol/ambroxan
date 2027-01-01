@@ -41,6 +41,7 @@
     <p>{target.folder} / {target.table} · <code>{request.row}</code></p>
     <label>Пароль записи<input type="password" required minlength="8" bind:value={password} /></label>
     <label>Место доступа<input required bind:value={place} /></label>
+    <p class="hint">При подтверждении браузер проверит ваш внешний IP-адрес через ipify.</p>
   {:else}
     <p>Не удалось однозначно определить запись.</p>
   {/if}

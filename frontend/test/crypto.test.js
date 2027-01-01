@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCell, profileKeys, seal, token, unlockCell, unseal } from '../src/crypto.js';
+import { bindLegacyCell, createCell, environment, profileKeys, seal, token, unlockCell, unseal } from '../src/crypto.js';
 
 const email = 'tester@example.test';
 const salt = token();
@@ -20,18 +20,31 @@ test('only matching local credentials decrypt a catalog', async () => {
 });
 
 test('all factors and the authenticated revision are needed to open a record', async () => {
-  const factors = { password: token(), place: 'demo', network: token(), system: ['os', 'browser', 4] };
+  const device = { platform: 'test', userAgent: 'Linux Chrome', hardwareConcurrency: 4 };
+  const factors = {
+    password: token(), place: 'demo', system: environment(device),
+    network: token(), publicIp: '192.0.2.21',
+  };
   const fields = [{ name: 'Ключ', value: 'demo\nsecret' }];
   const receipt = token();
   const record = { ...await createCell(profile, receipt, factors, fields), revision: 1 };
-  for (const text of [receipt, fields[0].name, 'secret', email, profile.device, factors.password]) {
+  for (const text of [receipt, fields[0].name, 'secret', email, profile.device, factors.password, factors.publicIp]) {
     assert(!JSON.stringify(record).includes(text));
   }
   const open = (p, f, r = record) => unlockCell(p, record.id, f, r);
   assert.deepEqual((await open(profile, factors)).fields, fields);
-  for (const key of Object.keys(factors)) {
-    await assert.rejects(open(profile, { ...factors, [key]: 'changed' }));
+  for (const change of [
+    { publicIp: '198.51.100.42' }, { network: token() }, { password: token() }, { place: 'other' },
+    { system: environment({ ...device, userAgent: 'Windows Chrome' }) },
+  ]) {
+    await assert.rejects(open(profile, { ...factors, ...change }));
   }
+  for (const [name, pass] of [[email, 'wrong'], ['other@example.test', password]]) {
+    const keys = await profileKeys(name, pass, salt);
+    await assert.rejects(open({ ...profile, ...keys }, factors));
+  }
+  await assert.rejects(createCell(profile, receipt, { ...factors, publicIp: '' }, fields));
+  await assert.rejects(bindLegacyCell(profile, record.id, factors, record));
   await assert.rejects(open({ ...profile, device: token() }, factors));
   await assert.rejects(open(profile, factors, { ...record, revision: 2 }));
 });

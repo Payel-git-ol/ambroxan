@@ -48,8 +48,14 @@ test('local sign-in, encrypted traffic, masked copy, edit and reauthentication',
   await expect(row).not.toContainText(/API_KEY|demo-value|TOKEN|demo-token/);
   const id = await row.locator('code').innerText();
 
-  network.ip = '198.51.100.42';
   await button('Скопировать').click();
+  network.ip = '';
+  await label('Пароль записи').fill('record-pass');
+  await button('Открыть').click();
+  await expect(page.getByRole('alert')).toContainText('Не удалось определить внешний IP');
+  expect(requests).toHaveLength(2);
+
+  network.ip = '198.51.100.42';
   await label('Пароль записи').fill('record-pass');
   await button('Открыть').click();
   await expect(page.getByRole('alert')).toContainText('Не удалось расшифровать');
