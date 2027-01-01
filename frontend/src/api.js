@@ -29,8 +29,14 @@ export async function open(profile, id, password, place, confirmBinding) {
   const envelope = await post('open', await attempt(profile, id, system));
   const factors = { network: envelope.network, publicIp: ip, password, place, system };
   const legacy = envelope.ip_bound === false;
-  if (legacy && !confirmBinding?.()) {
-    throw new Error('Сначала откройте старую запись у владельца и привяжите её к внешнему IP-адресу.');
+  if (legacy) {
+    if (!confirmBinding?.()) {
+      throw new Error('Сначала откройте старую запись у владельца и привяжите её к внешнему IP-адресу.');
+    }
+    // The owner may have switched networks while the prompt was open.
+    if (await publicIp() !== ip || await post('context', { id }) !== factors.network) {
+      throw new Error('Сеть изменилась. Проверьте подключение и повторите привязку.');
+    }
   }
   let cell, update;
   try {
