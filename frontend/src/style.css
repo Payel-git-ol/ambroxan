@@ -188,3 +188,26 @@ fieldset { padding: 0; border: 0; min-width: 0; }
   .actions { flex-wrap: wrap; gap: 8px; }
   .actions button { font-size: 13px; padding: 0 10px; }
 }
+
+.lock[aria-pressed=true] { background: var(--ink); color: white; }
+.shared { border-top: 1px solid var(--line); margin-top: 16px; }
+.nested { padding-left: 16px; }
+.notice {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: min(380px, 100% - 40px);
+  max-height: 90dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 10px 36px #18232d20;
+  z-index: 2;
+}
+.notice p, dialog .dialog-heading + p { margin-top: 8px; }
+.notice strong { color: var(--ink); }
+.notice label, dialog > label { margin-top: 16px; }
+.notice .actions { margin-top: 18px; }

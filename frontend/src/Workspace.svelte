@@ -8,16 +8,21 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Copy from '@lucide/svelte/icons/copy';
   import Lock from '@lucide/svelte/icons/lock-keyhole';
+  import SharedFolder from '@lucide/svelte/icons/folder-symlink';
+  import Sharing from './Sharing.svelte';
   import Shield from '@lucide/svelte/icons/shield-check';
   import Dialog from './Dialog.svelte';
   import RecordDialog from './RecordDialog.svelte';
   import { addToCatalog } from './profile.js';
 
-  let { profile, menu = $bindable() } = $props();
+  let { profile, menu = $bindable(), sharing = $bindable(), sharingActive = $bindable() } = $props();
   let folders = $state.raw(untrack(() => profile.folders));
   let folderId = $state(untrack(() => folders[0]?.id));
   let tableId = $state(untrack(() => folders[0]?.tables[0]?.id));
-  let folder = $derived(folders.find(f => f.id === folderId));
+  let shared = $state.raw(null);
+  let remote = $state(false);
+  let expanded = $state(true);
+  let folder = $derived((remote ? shared?.folders : folders)?.find(f => f.id === folderId));
   let table = $derived(folder?.tables.find(t => t.id === tableId));
   let columns = $derived(table?.rows.reduce((max, row) => Math.max(max, row.count), 0));
   let collapsed = $state({});
@@ -27,10 +32,24 @@
   let error = $state('');
   let recordId = $state('');
 
-  function select(f, t) {
-    folderId = f.id;
+  function select(f, t, readOnly = false) {
+    remote = readOnly;
+    folderId = f?.id;
     tableId = t?.id;
     menu = false;
+  }
+
+  function visit(catalog) {
+    const refresh = catalog && shared;
+    shared = catalog;
+    if (refresh) return;
+    if (catalog) {
+      expanded = true;
+      const first = catalog.folders.find(f => f.tables.length) ?? catalog.folders[0];
+      select(first, first?.tables[0], true);
+    } else if (remote) {
+      select(folders[0], folders[0]?.tables[0]);
+    }
   }
 
   function start(action, id = '') {
@@ -71,6 +90,46 @@
   }
 </script>
 
+<Sharing {profile} {folders} bind:this={sharing} bind:active={sharingActive} {visit} />
+
+{#snippet tree(list, readOnly)}
+  {#each list as f (f.id)}
+    <div class="folder">
+      <button class="tree" aria-expanded={!collapsed[f.id]} onclick={() => {
+        collapsed[f.id] = !collapsed[f.id];
+        if (!f.tables.length) select(f, undefined, readOnly);
+      }}>
+        <Chevron size={14} class={collapsed[f.id] ? '' : 'down'} />
+        {#if collapsed[f.id]}<Folder />{:else}<FolderOpen />{/if}
+        <span>{f.name}</span>
+      </button>
+      {#if !readOnly}
+        <button class="icon" title="Новая таблица" aria-label={'Новая таблица в папке ' + f.name}
+          onclick={() => { select(f); start('table'); }}><Plus /></button>
+      {/if}
+    </div>
+    {#if !collapsed[f.id]}
+      <div class="files">
+        {#each f.tables as t (t.id)}
+          <button class="tree" aria-current={remote === readOnly && t.id === tableId} onclick={() => select(f, t, readOnly)}>
+            <Table /><span>{t.name}</span>
+          </button>
+        {:else}
+          {#if !readOnly}
+            <button class="tree muted" onclick={() => { select(f); start('table'); }}>
+              <Plus /> Новая таблица
+            </button>
+          {/if}
+        {/each}
+      </div>
+    {/if}
+  {:else}
+    {#if !readOnly}
+      <button class="tree muted" onclick={() => start('folder')}><Plus /> Создать папку</button>
+    {/if}
+  {/each}
+{/snippet}
+
 <div class="workspace">
   {#if menu}
     <button class="scrim mobile" aria-label="Закрыть меню" onclick={() => menu = false}></button>
@@ -81,35 +140,13 @@
       <button class="icon" aria-label="Новая папка" title="Новая папка" onclick={() => start('folder')}><FolderPlus /></button>
     </div>
     <nav aria-label="Папки и таблицы">
-      {#each folders as f (f.id)}
-        <div class="folder">
-          <button class="tree" aria-expanded={!collapsed[f.id]} onclick={() => {
-            collapsed[f.id] = !collapsed[f.id];
-            if (!f.tables.length) select(f);
-          }}>
-            <Chevron size={14} class={collapsed[f.id] ? '' : 'down'} />
-            {#if collapsed[f.id]}<Folder />{:else}<FolderOpen />{/if}
-            <span>{f.name}</span>
-          </button>
-          <button class="icon" title="Новая таблица" aria-label={'Новая таблица в папке ' + f.name}
-            onclick={() => { select(f); start('table'); }}><Plus /></button>
-        </div>
-        {#if !collapsed[f.id]}
-          <div class="files">
-            {#each f.tables as t (t.id)}
-              <button class="tree" aria-current={t.id === tableId} onclick={() => select(f, t)}>
-                <Table /><span>{t.name}</span>
-              </button>
-            {:else}
-              <button class="tree muted" onclick={() => { select(f); start('table'); }}>
-                <Plus /> Новая таблица
-              </button>
-            {/each}
-          </div>
-        {/if}
-      {:else}
-        <button class="tree muted" onclick={() => start('folder')}><Plus /> Создать папку</button>
-      {/each}
+      {@render tree(folders, false)}
+      {#if shared}
+        <button class="tree shared" aria-expanded={expanded} onclick={() => expanded = !expanded}>
+          <Chevron size={14} class={expanded ? 'down' : ''} /><SharedFolder /><span>Общие · {shared.name}</span>
+        </button>
+        {#if expanded}<div class="nested">{@render tree(shared.folders, true)}</div>{/if}
+      {/if}
     </nav>
     <div class="user">
       <b>{profile.email.slice(0, 1).toUpperCase()}</b>
@@ -124,7 +161,11 @@
     {#if table}
       <div class="toolbar">
         <h1>{table.name} <span class="count">{table.rows.length}</span></h1>
-        <button class="primary" onclick={() => start('record')}><Plus /> Новая запись</button>
+        {#if remote}
+          <span class="muted">Только чтение · {shared.name}</span>
+        {:else}
+          <button class="primary" onclick={() => start('record')}><Plus /> Новая запись</button>
+        {/if}
       </div>
       {#if table.rows.length}
         <div class="grid">
@@ -138,7 +179,7 @@
             <tbody>
               {#each table.rows as row (row.id)}
                 <tr>
-                  <td><button class="copy" onclick={() => start('record', row.id)}><Copy size={15} /> Скопировать</button></td>
+                  <td><button class="copy" onclick={() => remote ? sharing.copy(row.id) : start('record', row.id)}><Copy size={15} /> Скопировать</button></td>
                   <td><code>{row.id.slice(0, 12)}</code></td>
                   {#each Array(columns) as _, i}
                     <td class="mask">{i < row.count ? '********' : ''}</td>
@@ -147,14 +188,18 @@
               {/each}
             </tbody>
           </table>
-          <button class="more" onclick={() => start('record')}><Plus /> Добавить запись</button>
+          {#if !remote}
+            <button class="more" onclick={() => start('record')}><Plus /> Добавить запись</button>
+          {/if}
         </div>
-        <p class="note"><Shield /> Названия и значения полей скрыты. Для доступа нужен пароль записи.</p>
+        <p class="note"><Shield /> {remote ? 'Для копирования нужно разрешение владельца.' : 'Названия и значения полей скрыты. Для доступа нужен пароль записи.'}</p>
       {:else}
         <div class="empty"><span><Lock /></span><h2>Пока нет записей</h2>
-          <p>Добавьте первую запись с одним или несколькими полями.</p>
+          {#if !remote}<p>Добавьте первую запись с одним или несколькими полями.</p>{/if}
         </div>
       {/if}
+    {:else if remote}
+      <div class="empty"><span><SharedFolder /></span><h2>Общие · {shared.name}</h2><p>Пока нет таблиц</p></div>
     {:else}
       <div class="empty">
         <span>{#if folder}<Table />{:else}<FolderPlus />{/if}</span>

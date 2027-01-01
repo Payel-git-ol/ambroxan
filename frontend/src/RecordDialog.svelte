@@ -12,14 +12,14 @@
   import Dialog from './Dialog.svelte';
   import { create, open, save } from './api.js';
 
-  let { profile, recordId, addRow, close } = $props();
-  let step = $state(untrack(() => recordId ? 'password' : 'fields'));
+  let { profile, recordId, addRow, close, sharedFields = null } = $props();
+  let step = $state(untrack(() => sharedFields ? 'view' : recordId ? 'password' : 'fields'));
   let fields = $state([{ name: '', value: '' }]);
   let password = $state('');
   let place = $state('Основное');
   let busy = $state(false);
   let error = $state('');
-  let unlocked = $state.raw(null);
+  let unlocked = $state.raw(untrack(() => sharedFields ? { fields: sharedFields } : null));
   let visible = $state({});
   let edited = $state([]);
   let copied = $state('');
@@ -103,12 +103,14 @@
       {/each}
     </div>
     <div class="actions">
-      <button class="secondary" onclick={() => {
-        edited = unlocked.fields.map(f => f.value);
-        error = copied = '';
-        visible = {};
-        step = 'edit';
-      }}><Pencil /> Изменить</button>
+      {#if !sharedFields}
+        <button class="secondary" onclick={() => {
+          edited = unlocked.fields.map(f => f.value);
+          error = copied = '';
+          visible = {};
+          step = 'edit';
+        }}><Pencil /> Изменить</button>
+      {/if}
       <button class="primary" onclick={() => copy(unlocked.fields.map(f => f.name + '=' + f.value).join('\n'), 'all')}>
         {#if copied === 'all'}<Check /> Скопировано{:else}<Copy /> Скопировать всё{/if}
       </button>

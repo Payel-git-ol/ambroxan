@@ -12,7 +12,7 @@ async function derive(material, salt) {
   return new Uint8Array(await crypto.subtle.deriveBits(params, key, 512));
 }
 
-function aes(raw) {
+export function aes(raw) {
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
